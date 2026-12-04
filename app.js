@@ -84,6 +84,21 @@ function localHelp() {
   ];
   return '<div class="head"><div><h2>Before you book</h2></div></div><div class="faq">'+questions.map(([question,answer])=>`<details><summary>${question}</summary><p>${answer}</p></details>`).join('')+'</div>';
 }
+function serviceShowcase() {
+  const featured = [services[0], services[2], services[1]];
+  return `<div class="showcase">
+    <div class="showcase-stage" aria-hidden="true">
+      ${['bullet','router','ramasagar'].map((image,i)=>`<img src="${image}.webp" alt="" loading="lazy" ${i === 0 ? 'class="active"' : ''}>`).join('')}
+      <div class="showcase-grid"></div>
+      <div class="showcase-meter"><i></i></div>
+    </div>
+    <div class="showcase-list">${featured.map(([icon,name,desc])=>`<article class="showcase-item">
+      <div class="glyph" aria-hidden="true">${icon}</div>
+      <h3>${name}</h3><p>${desc}</p>
+      <a class="textlink" href="#contact/${encodeURIComponent(name)}">Request a quote</a>
+    </article>`).join('')}</div>
+  </div>`;
+}
 const demo = '<p class="notice">Demo catalog. Products, specifications and prices are illustrative.</p>';
 const testimonials = () => '<div class="grid three">'+[
   ['Home CCTV installation','“We could see the entrance and parking area from our phones.”'],
@@ -109,7 +124,7 @@ function home() {
   </section>
   <div class="strip"><div class="wrap"><span>CCTV installation</span><span>Chip-level repair</span><span>Network setup</span><span>Wholesale & retail</span></div></div>`+
   section('<div id="featured" class="head"><div><div class="eyebrow">Shop equipment</div><h2>Featured products</h2><p>Sample catalog and pricing</p></div><a class="textlink" href="#shop">View all</a></div>'+productGrid(products.slice(0,4)))+
-  section('<div class="head"><div><div class="eyebrow">On-site and repair services</div><h2>Get help with your setup</h2></div></div>'+serviceGrid(services.slice(0,3))+'<div class="banner"><div><h3>Buying for multiple sites or in bulk?</h3><p>Tell us what you need for a tailored equipment quote.</p></div>'+button('Wholesale enquiries','#contact/CCTV%20wholesale%20%26%20retail')+'</div>','tint')+
+  section('<div class="head"><div><div class="eyebrow">On-site and repair services</div><h2>Get help with your setup</h2></div><a class="textlink" href="#services">All services</a></div>'+serviceShowcase()+'<div class="banner"><div><h3>Buying for multiple sites or in bulk?</h3><p>Tell us what you need for a tailored equipment quote.</p></div>'+button('Wholesale enquiries','#contact/CCTV%20wholesale%20%26%20retail')+'</div>','showcase-section')+
   section(categoriesPanel())+section(teamCard(),'local-section')+
   section('<div class="head"><div><h2>Testimonials</h2><p>Illustrative examples for the client preview.</p></div><a class="textlink" href="#reviews">View all</a></div>'+testimonials())+section(localHelp(),'tint');
 }
@@ -156,15 +171,19 @@ function render(moveToTop=true) {
   const [route='home',id] = (location.hash.slice(1)||'home').split('/');
   const routes = {home,shop,product,services:()=>heading('Installation, repair & IT services','For homes, businesses and wholesale customers.')+section(serviceGrid(services)),reviews:()=>heading('Testimonials','Illustrative examples for the client preview.')+section(testimonials()),contact,cart:cartPage,checkout,confirmation,manage,about:()=>heading('Your local tech team','CCTV, repairs and networking in Bellampalli and nearby areas.')+section(teamCard(),'local-section')+section(localHelp())};
   app.innerHTML = (Object.hasOwn(routes,route)?routes[route]:home)(id);
-  document.querySelectorAll('nav a').forEach(link=>link.toggleAttribute('aria-current',link.hash==='#'+route));
+  document.querySelectorAll('nav a').forEach(link=>{
+    if (link.hash === '#'+route) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
   if(route==='shop') {
     const selected = categories.find(name=>encodeURIComponent(name)===id);
     if (selected) document.querySelector('#category').value=selected;
     filter();
   }
+  if(moveToTop) window.scrollTo({top:0,behavior:'instant'});
   observeMotion();
   saveCart();
-  if(moveToTop) window.scrollTo({top:0,behavior:'instant'});
+  scheduleScrollEffects();
 }
 app.addEventListener('click',event=>{
   const scroll = event.target.closest('[data-scroll]');
@@ -226,7 +245,6 @@ document.querySelector('#search-link').addEventListener('click',()=>setTimeout((
 window.addEventListener('hashchange',()=>render());
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const precisePointer = matchMedia('(hover: hover) and (pointer: fine)');
 const motionObserver = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
@@ -244,46 +262,31 @@ function observeMotion() {
   }
 }
 
-const cursor = document.querySelector('.cursor-emoji');
-let mouseX = 0;
-let mouseY = 0;
-let trailX = 0;
-let trailY = 0;
-let tracking = false;
-let animationFrame = 0;
-function drawTrail() {
-  animationFrame = 0;
-  trailX += (mouseX - trailX) * .22;
-  trailY += (mouseY - trailY) * .22;
-  cursor.style.transform = 'translate3d(' + (trailX + 17) + 'px,' + (trailY + 16) + 'px,0)';
-  if (Math.abs(mouseX - trailX) + Math.abs(mouseY - trailY) > .3) {
-    animationFrame = requestAnimationFrame(drawTrail);
-  }
+const desktopShowcase = matchMedia('(min-width: 761px)');
+let scrollFrame = 0;
+function scheduleScrollEffects() {
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollEffects);
 }
-function resetTrail() {
-  tracking = false;
-  cursor.classList.remove('visible');
-  document.querySelector('.hero')?.style.removeProperty('--spot');
-}
-window.addEventListener('pointermove', event => {
-  if (event.pointerType !== 'mouse' || reducedMotion.matches || !precisePointer.matches) return;
-  mouseX = event.clientX;
-  mouseY = event.clientY;
-  if (!tracking) {
-    trailX = mouseX;
-    trailY = mouseY;
-    tracking = true;
-    cursor.classList.add('visible');
-  }
-  cursor.classList.toggle('over-control', Boolean(event.target.closest('a,button,input,textarea,select')));
-  if (!animationFrame) animationFrame = requestAnimationFrame(drawTrail);
-  const hero = event.target.closest('.hero');
+function updateScrollEffects() {
+  scrollFrame = 0;
+  const distance = document.documentElement.scrollHeight - innerHeight;
+  document.documentElement.style.setProperty('--reading-progress', distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 0);
+  const hero = app.querySelector('.hero');
   if (hero) {
-    const bounds = hero.getBoundingClientRect();
-    hero.style.setProperty('--spot', (mouseX - bounds.left) + 'px ' + (mouseY - bounds.top) + 'px');
+    const offset = Math.min(hero.offsetHeight, Math.max(0, -hero.getBoundingClientRect().top));
+    hero.style.setProperty('--hero-shift', reducedMotion.matches ? '0px' : `${offset * .26}px`);
   }
-}, {passive:true});
-document.documentElement.addEventListener('pointerleave',resetTrail);
-window.addEventListener('blur',resetTrail);
-reducedMotion.addEventListener('change',resetTrail);
+  const stage = app.querySelector('.showcase-stage');
+  if (!stage || !desktopShowcase.matches || reducedMotion.matches) return;
+  const items = [...app.querySelectorAll('.showcase-item')];
+  let active = 0;
+  items.forEach((item,index) => {
+    if (item.getBoundingClientRect().top < innerHeight * .56) active = index;
+  });
+  stage.querySelectorAll('img').forEach((image,index) => image.classList.toggle('active', index === active));
+  stage.style.setProperty('--service-progress', (active + 1) / items.length);
+}
+window.addEventListener('scroll',scheduleScrollEffects,{passive:true});
+window.addEventListener('resize',scheduleScrollEffects);
+reducedMotion.addEventListener('change',scheduleScrollEffects);
 render();
